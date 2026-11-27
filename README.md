@@ -8,9 +8,14 @@
 python3 -m http.server 8000 --bind 127.0.0.1
 node --check assets/experience.js
 python3 tests/verify.py
+python3 tests/social_preview.py
 ```
 
 GitHub Pages מפרסם מ־`main`, משורש המאגר. הנכסים מקושרים בנתיבים יחסיים כדי לעבוד גם בנתיב פרויקט. אין להוסיף פרטי משתתפים, פרטים רגישים, טיוטות פנימיות או סודות.
+
+## תמונת שיתוף
+
+`design/social-card.html` הוא מקור העיצוב. אחרי עדכון, `python3 design/render-social-card.py` (דפדפן Chrome/Chromium ו־Pillow) יוצר את `assets/social-card.jpg`. התגיות של Open Graph ו־X נמצאות ב־`index.html`; הן משתמשות בכתובות HTTPS מלאות. בתיקוני העתקה ושיתוף שומרים על הכתובת הקנונית בלי פרמטרים למעקב.
 
 ## לפני פתיחת הרשמה
 

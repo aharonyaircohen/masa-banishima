@@ -68,23 +68,40 @@
   const copy = document.querySelector('[data-copy]');
   const link = document.querySelector('[data-link]');
   const status = document.querySelector('[data-copy-status]');
-  if (copy && link && status) {
+  const nativeShare = document.querySelector('[data-native-share]');
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (copy && link && status && canonical) {
+    const address = canonical.href;
+    const shareTitle = document.querySelector('meta[property="og:title"]');
+    const shareData = { title: shareTitle.content, url: address };
+    const showLink = () => {
+      link.value = address;
+      link.hidden = false;
+      link.focus();
+      link.select();
+      status.textContent = 'אפשר להעתיק את הקישור מהשדה.';
+    };
     copy.hidden = false;
     copy.addEventListener('click', async () => {
-      const address = new URL(window.location.href);
-      address.hash = '';
-      address.search = '';
       try {
-        await navigator.clipboard.writeText(address.href);
+        await navigator.clipboard.writeText(address);
         link.hidden = true;
         status.textContent = 'הקישור הועתק.';
       } catch {
-        link.value = address.href;
-        link.hidden = false;
-        link.focus();
-        link.select();
-        status.textContent = 'אפשר להעתיק את הקישור מהשדה.';
+        showLink();
       }
     });
+    if (nativeShare && typeof navigator.share === 'function') {
+      nativeShare.hidden = false;
+      nativeShare.addEventListener('click', async () => {
+        try {
+          link.hidden = true;
+          status.textContent = '';
+          await navigator.share(shareData);
+        } catch (error) {
+          if (error?.name !== 'AbortError') showLink();
+        }
+      });
+    }
   }
 })();

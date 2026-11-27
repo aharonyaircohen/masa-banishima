@@ -2,7 +2,7 @@
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 import re
 
@@ -28,12 +28,23 @@ assert ('meta', {'name': 'robots', 'content': 'noindex'}) in p.nodes
 assert not any(tag in {'form', 'iframe'} for tag, _ in p.nodes)
 assert not any(a.get('name') for tag, a in p.nodes if tag == 'input')
 assert 'ההרשמה טרם נפתחה' in html
+canonical = 'https://aharonyaircohen.github.io/masa-banishima/'
+share_links = [a for tag, a in p.nodes if tag == 'a' and 'data-whatsapp' in a]
+assert len(share_links) == 1, 'A direct WhatsApp link must be usable without JavaScript'
+share_url = urlsplit(share_links[0]['href'])
+assert (share_url.scheme, share_url.netloc, share_url.path) == ('https', 'wa.me', '/')
+assert parse_qs(share_url.query) == {'text': [canonical]}
+assert share_links[0].get('target') == '_blank' and 'noopener' in share_links[0].get('rel', '').split()
+for action in ('data-native-share', 'data-copy'):
+    assert any(tag == 'button' and action in a and 'hidden' in a for tag, a in p.nodes), action
 for tag, a in p.nodes:
     for attr in ('href', 'src'):
         if attr not in a:
             continue
         url = a[attr]
         split = urlsplit(url)
+        if attr == 'href' and ((tag == 'link' and a.get('rel') == 'canonical' and url == canonical) or a is share_links[0]):
+            continue
         assert not split.netloc and not split.scheme and not url.startswith('/'), url
         if split.fragment:
             assert split.fragment in ids, url
