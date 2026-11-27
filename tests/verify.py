@@ -1,0 +1,64 @@
+"""Static publication checks - no third-party dependencies."""
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.nodes = []
+
+    def handle_starttag(self, tag, attrs):
+        self.nodes.append((tag, dict(attrs)))
+
+html = (ROOT / 'index.html').read_text()
+p = Page()
+p.feed(html)
+assert p.nodes[0] == ('html', {'lang': 'he', 'dir': 'rtl'})
+ids = Counter(a['id'] for _, a in p.nodes if 'id' in a)
+assert not [key for key, n in ids.items() if n > 1], ids
+assert sum(tag == 'h1' for tag, _ in p.nodes) == 1
+assert sum(tag == 'details' for tag, _ in p.nodes) >= 4
+assert ('meta', {'name': 'robots', 'content': 'noindex'}) in p.nodes
+assert not any(tag in {'form', 'iframe'} for tag, _ in p.nodes)
+assert not any(a.get('name') for tag, a in p.nodes if tag == 'input')
+assert 'ההרשמה טרם נפתחה' in html
+for tag, a in p.nodes:
+    for attr in ('href', 'src'):
+        if attr not in a:
+            continue
+        url = a[attr]
+        split = urlsplit(url)
+        assert not split.netloc and not split.scheme and not url.startswith('/'), url
+        if split.fragment:
+            assert split.fragment in ids, url
+        if split.path:
+            target = ROOT / split.path
+            assert target.is_file(), url
+            assert target.resolve().is_relative_to(ROOT), url
+    for attr in ('aria-controls', 'aria-labelledby'):
+        if attr in a:
+            assert all(key in ids for key in a[attr].split()), (tag, attr, a[attr])
+    assert not any(k.startswith('on') for k in a), (tag, a)
+style = (ROOT / 'assets/design.css').read_text()
+for raw in re.findall(r'url\(([^)]+)\)', style):
+    url = raw.strip("'\"")
+    assert not urlsplit(url).scheme and not url.startswith('/'), url
+    assert (ROOT / 'assets' / url).is_file(), url
+for f in (ROOT / 'assets').glob('*.svg'):
+    tree = ElementTree.parse(f)
+    assert tree.getroot().tag.endswith('}svg')
+    for el in tree.iter():
+        assert el.tag.split('}')[-1] not in ('script', 'foreignObject'), f
+        for k, v in el.attrib.items():
+            assert not k.startswith('on')
+            if k.split('}')[-1] == 'href':
+                assert v.startswith('#'), (f, k, v)
+assert 'ילד הפנימי' not in html
+assert 'שבעה ערבים רצופים' in html and 'עד שעה בערב' in html
+print(f'PASS RTL, one h1, FAQ, all internal links and assets, SVG, no form; {len(ids)} unique anchors')
