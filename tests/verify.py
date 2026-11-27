@@ -29,6 +29,16 @@ assert not any(tag in {'form', 'iframe'} for tag, _ in p.nodes)
 assert not any(a.get('name') for tag, a in p.nodes if tag == 'input')
 assert 'ההרשמה טרם נפתחה' in html
 canonical = 'https://aharonyaircohen.github.io/masa-banishima/'
+research = 'https://aharonyaircohen.github.io/breath-and-silence-site/results/'
+research_links = {f'{research}#result-immediate', f'{research}#result-challenge'}
+research_markup = re.search(r'<section\b[^>]*\bid="previous-results"[^>]*>(.*?)</section>', html, re.DOTALL)
+assert research_markup, 'The published page should include a previous-results section'
+assert 'מה המשתתפים דיווחו בתהליך הקודם' in research_markup.group(1)
+assert 'לא תוצאות של מסע בנשימה' in research_markup.group(1)
+section = Page()
+section.feed(research_markup.group(1))
+assert {a.get('href') for tag, a in section.nodes if tag == 'a'} == research_links
+assert not any(tag in {'iframe', 'script', 'form'} for tag, _ in section.nodes)
 share_links = [a for tag, a in p.nodes if tag == 'a' and 'data-whatsapp' in a]
 assert len(share_links) == 1, 'A direct WhatsApp link must be usable without JavaScript'
 share_url = urlsplit(share_links[0]['href'])
@@ -43,7 +53,7 @@ for tag, a in p.nodes:
             continue
         url = a[attr]
         split = urlsplit(url)
-        if attr == 'href' and ((tag == 'link' and a.get('rel') == 'canonical' and url == canonical) or a is share_links[0]):
+        if attr == 'href' and ((tag == 'link' and a.get('rel') == 'canonical' and url == canonical) or a is share_links[0] or (tag == 'a' and url in research_links)):
             continue
         assert not split.netloc and not split.scheme and not url.startswith('/'), url
         if split.fragment:
