@@ -1,5 +1,6 @@
 """Static publication checks - no third-party dependencies."""
 from collections import Counter
+from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -30,15 +31,23 @@ assert not any(a.get('name') for tag, a in p.nodes if tag == 'input')
 assert 'ההרשמה טרם נפתחה' in html
 canonical = 'https://aharonyaircohen.github.io/masa-banishima/'
 research = 'https://aharonyaircohen.github.io/breath-and-silence-site/results/'
-research_links = {f'{research}#result-immediate', f'{research}#result-challenge'}
+research_links = {research}
 research_markup = re.search(r'<section\b[^>]*\bid="previous-results"[^>]*>(.*?)</section>', html, re.DOTALL)
 assert research_markup, 'The published page should include a previous-results section'
 assert 'מה המשתתפים דיווחו בתהליך הקודם' in research_markup.group(1)
 assert 'לא תוצאות של מסע בנשימה' in research_markup.group(1)
 section = Page()
 section.feed(research_markup.group(1))
-assert {a.get('href') for tag, a in section.nodes if tag == 'a'} == research_links
-assert not any(tag in {'iframe', 'script', 'form'} for tag, _ in section.nodes)
+assert {a.get('href') for tag, a in section.nodes if tag == 'a'} == research_links, 'Use one secondary source link and show the graphs in place'
+assert not any(tag in {'iframe', 'script', 'form', 'img'} for tag, _ in section.nodes)
+assert {a.get('aria-labelledby') for tag, a in section.nodes if tag == 'article'} == {'previous-immediate', 'previous-challenge'}
+assert 'סך הכול השוואות: 7' in research_markup.group(1)
+assert 'סך הכול משתתפים: 5' in research_markup.group(1)
+assert 'בהרגשה גופנית כללית נכללו 4 משתתפים שענו בשני השאלונים.' in research_markup.group(1)
+values = [a['value'] for tag, a in section.nodes if tag == 'data']
+assert values == ['6.7', '3.3', '6', '8.8', '6.8', '8.6', '6.4', '8.2', '7.4', '8.8', '7', '8.4', '7', '8.2', '7', '8.2', '7.2', '8.2', '7.8', '8'], values
+widths = [int(a['width']) for tag, a in section.nodes if tag == 'rect']
+assert widths == [int(Decimal(v) * 10) for v in values], widths
 share_links = [a for tag, a in p.nodes if tag == 'a' and 'data-whatsapp' in a]
 assert len(share_links) == 1, 'A direct WhatsApp link must be usable without JavaScript'
 share_url = urlsplit(share_links[0]['href'])
