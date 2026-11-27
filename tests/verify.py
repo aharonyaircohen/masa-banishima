@@ -34,8 +34,9 @@ research = 'https://aharonyaircohen.github.io/breath-and-silence-site/results/'
 research_links = {research}
 research_markup = re.search(r'<section\b[^>]*\bid="previous-results"[^>]*>(.*?)</section>', html, re.DOTALL)
 assert research_markup, 'The published page should include a previous-results section'
-assert 'מה המשתתפים דיווחו בתהליך הקודם' in research_markup.group(1)
-assert 'לא תוצאות של מסע בנשימה' in research_markup.group(1)
+assert 'מה דיווחו המשתתפים' in research_markup.group(1)
+assert 'כשהתהליך נקרא ״דממה חיה״. היום הוא נקרא ״מסע בנשימה״.' in research_markup.group(1)
+assert 'לא תוצאות של מסע בנשימה' not in research_markup.group(1)
 section = Page()
 section.feed(research_markup.group(1))
 assert {a.get('href') for tag, a in section.nodes if tag == 'a'} == research_links, 'Use one secondary source link and show the graphs in place'
