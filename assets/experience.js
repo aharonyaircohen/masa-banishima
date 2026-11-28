@@ -1,37 +1,6 @@
 (() => {
   'use strict';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const switcher = document.querySelector('[data-switch]');
-  if (switcher) {
-    const tabs = Array.from(switcher.querySelectorAll('[role="tab"]'));
-    const stage = switcher.closest('.practice-stage');
-    const select = (selected, focus = false) => {
-      tabs.forEach((tab) => {
-        const active = tab === selected;
-        const panel = document.getElementById(tab.getAttribute('aria-controls'));
-        tab.tabIndex = active ? 0 : -1;
-        tab.setAttribute('aria-selected', String(active));
-        panel.hidden = !active;
-      });
-      stage.dataset.phase = selected.id === 'morning-tab' ? 'day' : 'evening';
-      if (focus) selected.focus();
-    };
-    tabs.forEach((tab, index) => {
-      const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      panel.setAttribute('role', 'tabpanel');
-      panel.setAttribute('aria-labelledby', tab.id);
-      tab.addEventListener('click', () => select(tab));
-      tab.addEventListener('keydown', (event) => {
-        const n = tabs.length;
-        const next = { ArrowLeft: (index + 1) % n, ArrowRight: (index + n - 1) % n, Home: 0, End: n - 1 }[event.key];
-        if (next === undefined) return;
-        event.preventDefault();
-        select(tabs[next], true);
-      });
-    });
-    select(tabs[0]);
-    switcher.hidden = false;
-  }
 
   const ribbon = document.querySelector('.ribbon');
   if ('IntersectionObserver' in window && !reduced.matches) {

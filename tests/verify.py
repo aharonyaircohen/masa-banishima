@@ -102,6 +102,21 @@ for node in (brand, opening, heading, subtitle, button):
     assert not any(node in list(parent.iter()) for parent in hero.iter() if parent.get('aria-hidden') == 'true' or 'hidden' in parent.attrib), 'Hero copy must remain accessible'
 print('PASS hero exact approved copy, separate brand, reading order and details CTA')
 
+practice = p.root.find('.//section[@id="practice"]')
+assert practice is not None, 'Keep the practice anchor'
+practice_title = 'מה עושים במפגשים?'
+practice_copy = 'יאיר מסביר על עבודת הנשימה ומנחה תרגול קבוצתי בשידור חי אונליין, ואתם מתרגלים יחד איתו. אין צורך בניסיון קודם, ואפשר להשתתף בקצב שלכם, להישאר בנשימה טבעית או לעצור.'
+practice_headings = practice.findall('.//h2')
+assert len(practice_headings) == 1 and ''.join(practice_headings[0].itertext()) == practice_title, 'Use the exact approved practice h2'
+assert practice.get('aria-labelledby') == practice_headings[0].get('id')
+practice_paragraphs = practice.findall('.//p')
+assert len(practice_paragraphs) == 1 and ''.join(practice_paragraphs[0].itertext()) == practice_copy, 'Use one paragraph with the exact approved practice copy'
+assert ' '.join(''.join(practice.itertext()).split()) == f'{practice_title} {practice_copy}', 'Remove all old practice headings, labels and copy'
+assert not any(node.tag in {'button', 'h3', 'script'} or node.get('role') in {'tablist', 'tab', 'tabpanel'} or 'data-switch' in node.attrib or 'data-panel' in node.attrib for node in practice.iter()), 'Remove the practice tabs and panels'
+assert not any('hidden' in node.attrib or node.get('aria-hidden') == 'true' for node in practice.iter() if any(text.strip() for text in node.itertext())), 'The practice copy must be readable without JavaScript'
+assert p.root.find('.//nav/a[@href="#practice"]') is not None, 'Keep the existing navigation link to practice'
+print('PASS practice exact approved h2 and single paragraph, no old copy or tabs, accessible static content and navigation anchor')
+
 # The hero summarizes only the weekly aggregate, with a path to all nine measures.
 cards = hero.findall('.//aside[@class="hero-evidence"]')
 assert len(cards) == 1, 'The hero must contain exactly one accessible evidence card'
