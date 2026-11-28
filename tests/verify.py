@@ -117,11 +117,27 @@ assert not any('hidden' in node.attrib or node.get('aria-hidden') == 'true' for 
 assert p.root.find('.//nav/a[@href="#practice"]') is not None, 'Keep the existing navigation link to practice'
 print('PASS practice exact approved h2 and single paragraph, no old copy or tabs, accessible static content and navigation anchor')
 
-# The hero summarizes only the weekly aggregate, with a path to all nine measures.
-cards = hero.findall('.//aside[@class="hero-evidence"]')
-assert len(cards) == 1, 'The hero must contain exactly one accessible evidence card'
+# Keep the decision screen separate from the unchanged weekly evidence card.
+assert hero.find('.//table') is None, 'The hero must not contain a table'
+assert not any('quickfacts' in node.get('class', '').split() for node in hero.iter()), 'Remove the quickfacts strip from the hero'
+assert 'אתגר חי בהנחיית יאיר' not in ''.join(hero.itertext()), 'Remove the duplicate hero label'
+assert hero.find('.//figcaption') is None, 'Remove the old decorative evening/day and 01–07 caption'
+summary = p.root.find('.//section[@id="results-summary"]')
+assert summary is not None, 'Move the evidence into its own results-summary section'
+main = p.root.find('.//main')
+assert main is not None
+sections = list(main)
+assert sections[sections.index(hero) + 1] is summary, 'results-summary must immediately follow the hero'
+assert sections[sections.index(summary) + 1] is practice, 'Practice must immediately follow results-summary'
+summary_headings = summary.findall('.//h2')
+assert len(summary_headings) == 1 and ''.join(summary_headings[0].itertext()) == 'תוצאות מהמחזור הקודם', 'Use the approved results-summary h2'
+assert summary_headings[0].get('id') and summary.get('aria-labelledby') == summary_headings[0].get('id'), 'Label the new section with its h2'
+cards = p.root.findall('.//aside[@class="hero-evidence"]')
+assert len(cards) == 1, 'Keep exactly one evidence card on the whole page'
 card = cards[0]
-assert not any(card in list(node.iter()) for node in hero.iter() if node.get('aria-hidden') == 'true'), 'Evidence must not be inside the decorative illustration'
+assert summary.find('.//aside[@class="hero-evidence"]') is card, 'The evidence card belongs only in results-summary'
+assert len(summary.findall('.//table')) == 1 and summary.find('.//svg') is None, 'Show the existing table once, without repeating the graph'
+assert not any(node.get('aria-hidden') == 'true' or 'hidden' in node.attrib for node in summary.iter()), 'The summary section must remain accessible'
 assert not any(node.get('aria-hidden') == 'true' or 'hidden' in node.attrib for node in card.iter()), 'All evidence labels and values must be accessible'
 assert not any('style' in node.attrib for node in card.iter()), 'Use the existing stylesheet, not inline styles'
 table = card.find('table')
@@ -169,7 +185,7 @@ for item in full_measures:
 for label, expected_values in expected_summary:
     item = next(item for item in full_measures if item.find('h4').text == label)
     assert [score.get('value') for score in item.findall('.//data')] == expected_values
-print('PASS hero evidence: three labeled weekly aggregates, accessible table, full-graph link and all nine full measures')
+print('PASS clean hero; adjacent results-summary with accessible h2; one evidence card, three labeled weekly aggregates, full-graph link and all nine full measures')
 
 share_links = [a for tag, a in p.nodes if tag == 'a' and 'data-whatsapp' in a]
 assert len(share_links) == 1, 'A direct WhatsApp link must be usable without JavaScript'
@@ -213,5 +229,7 @@ for f in (ROOT / 'assets').glob('*.svg'):
             if k.split('}')[-1] == 'href':
                 assert v.startswith('#'), (f, k, v)
 assert 'ילד הפנימי' not in html
-assert 'שבעה ערבים רצופים' in html and 'עד שעה בערב' in html
+journey = p.root.find('.//section[@id="journey"]')
+assert journey is not None and 'נפגשים בכל ערב, עד שעה, בתרגול קבוצתי חי.' in ''.join(journey.itertext()), 'Keep the duration in journey, not a duplicate hero strip'
+assert 'שבעה ערבים רצופים' in html
 print(f'PASS RTL, one h1, FAQ, all internal links and assets, SVG, no form; {len(ids)} unique anchors')
