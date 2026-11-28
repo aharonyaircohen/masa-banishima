@@ -112,7 +112,7 @@ assert not any('style' in node.attrib for node in card.iter()), 'Use the existin
 table = card.find('table')
 assert table is not None, 'Use a semantic table with row and column labels'
 caption = table.find('caption')
-assert caption is not None and ''.join(caption.itertext()) == 'דיווח עצמי של 5 משתתפים מהמחזור הקודם'
+assert caption is not None and ''.join(caption.itertext()) == 'ציונים ממוצעים לפי דיווח עצמי של 5 משתתפים מהמחזור הקודם', 'Label the card scores as averages'
 assert card.get('aria-labelledby') == caption.get('id')
 windows = ['פתיחה', 'יום עד יומיים אחרי האתגר']
 headers = table.findall('./thead/tr/th')
