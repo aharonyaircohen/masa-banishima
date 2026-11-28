@@ -13,9 +13,28 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.nodes = []
+        self.root = ElementTree.Element('document')
+        self.stack = [self.root]
 
     def handle_starttag(self, tag, attrs):
-        self.nodes.append((tag, dict(attrs)))
+        attrs = dict(attrs)
+        self.nodes.append((tag, attrs))
+        node = ElementTree.SubElement(self.stack[-1], tag, {k: v or '' for k, v in attrs.items()})
+        if tag not in {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}:
+            self.stack.append(node)
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, 0, -1):
+            if self.stack[index].tag == tag:
+                del self.stack[index:]
+                break
+
+    def handle_data(self, data):
+        parent = self.stack[-1]
+        if len(parent):
+            parent[-1].tail = (parent[-1].tail or '') + data
+        else:
+            parent.text = (parent.text or '') + data
 
 html = (ROOT / 'index.html').read_text()
 p = Page()
@@ -49,6 +68,94 @@ values = [a['value'] for tag, a in section.nodes if tag == 'data']
 assert values == ['6.7', '3.3', '6', '8.8', '6.8', '8.6', '6.4', '8.2', '7.4', '8.8', '7', '8.4', '7', '8.2', '7', '8.2', '7.2', '8.2', '7.8', '8'], values
 widths = [int(a['width']) for tag, a in section.nodes if tag == 'rect']
 assert widths == [int(Decimal(v) * 10) for v in values], widths
+hero = p.root.find('.//section[@class="hero"]')
+assert hero is not None, 'The first screen must retain its hero section'
+hero_copy = hero.find('.//div[@class="hero-copy"]')
+assert hero_copy is not None
+opening = hero_copy.find('./div[@class="hero-questions"]')
+assert opening is not None, 'Display the two opening questions in the first screen'
+assert [''.join(q.itertext()) for q in opening.findall('p')] == [
+    'מה אם העומס הרגשי קשור קשר ישיר לנשימה?',
+    'מה אם אימון נשימה יכול ללמד את המוח שקט מחדש?',
+]
+brand = hero_copy.find('./p[@class="hero-name"]')
+assert brand is not None and ''.join(brand.itertext()) == 'מסע בנשימה', 'Keep the brand visible, separate from h1'
+heading = hero_copy.find('h1')
+assert heading is not None and ''.join(heading.itertext()) == 'ללמוד לעבוד עם הנשימה כדי לשחרר עומס רגשי ולהשקיט את המחשבות', 'Use the exact approved outcome heading'
+assert heading.get('id') == hero.get('aria-labelledby')
+subtitle = hero_copy.find('./p[@class="hero-sub"]')
+assert subtitle is not None and ''.join(subtitle.itertext()) == 'מתרגלים עבודת נשימה בהנחיית יאיר, בשבעה ערבים רצופים במפגשים חיים אונליין.', 'Use the exact approved subtitle'
+buttons = hero_copy.findall('./a[@class="button primary"]')
+assert len(buttons) == 1 and buttons[0].get('href') == '#details', 'Keep one details CTA, not registration'
+button = buttons[0]
+assert button.text == 'לפרטי האתגר '
+arrow = button.find('span')
+assert arrow is not None and arrow.get('aria-hidden') == 'true' and arrow.text == '↙'
+children = list(hero_copy)
+assert children.index(brand) < children.index(opening) < children.index(heading) < children.index(subtitle) < children.index(button), 'Read brand, questions, outcome, explanation, then details'
+assert hero_copy.find('./p[@class="hero-desc"]') is None, 'Replace the old day-after copy rather than adding to it'
+assert not any(old in ''.join(hero_copy.itertext()) for old in (
+    'שבעה ערבים של נשימה ושקט.', 'משהו לקחת אל היום שאחרי.',
+    'נתרגל יחד ונלמד איך לחזור אל הנשימה גם בתוך יום עמוס.',
+))
+for node in (brand, opening, heading, subtitle, button):
+    assert not any(node in list(parent.iter()) for parent in hero.iter() if parent.get('aria-hidden') == 'true' or 'hidden' in parent.attrib), 'Hero copy must remain accessible'
+print('PASS hero exact approved copy, separate brand, reading order and details CTA')
+
+# The hero summarizes only the weekly aggregate, with a path to all nine measures.
+cards = hero.findall('.//aside[@class="hero-evidence"]')
+assert len(cards) == 1, 'The hero must contain exactly one accessible evidence card'
+card = cards[0]
+assert not any(card in list(node.iter()) for node in hero.iter() if node.get('aria-hidden') == 'true'), 'Evidence must not be inside the decorative illustration'
+assert not any(node.get('aria-hidden') == 'true' or 'hidden' in node.attrib for node in card.iter()), 'All evidence labels and values must be accessible'
+assert not any('style' in node.attrib for node in card.iter()), 'Use the existing stylesheet, not inline styles'
+table = card.find('table')
+assert table is not None, 'Use a semantic table with row and column labels'
+caption = table.find('caption')
+assert caption is not None and ''.join(caption.itertext()) == 'דיווח עצמי של 5 משתתפים מהמחזור הקודם'
+assert card.get('aria-labelledby') == caption.get('id')
+windows = ['פתיחה', 'יום עד יומיים אחרי האתגר']
+headers = table.findall('./thead/tr/th')
+assert [''.join(th.itertext()) for th in headers] == ['מדד', *windows]
+assert all(th.get('scope') == 'col' for th in headers)
+expected_summary = [
+    ('רוגע ושקט פנימי', ['6', '8.8']),
+    ('איכות השינה', ['6.4', '8.2']),
+    ('חיוניות ואנרגיה', ['7', '8.4']),
+]
+rows = table.findall('./tbody/tr')
+assert len(rows) == 3, 'Show exactly three weekly measures'
+for row, (label, expected_values) in zip(rows, expected_summary):
+    heading = row.find('th')
+    assert heading is not None and heading.get('scope') == 'row'
+    assert ''.join(heading.itertext()) == label
+    cells = row.findall('td')
+    assert len(cells) == 2
+    scores = [cell.find('data') for cell in cells]
+    assert all(score is not None and score.get('dir') == 'ltr' for score in scores)
+    assert [score.get('value') for score in scores] == expected_values
+    assert [score.text for score in scores] == expected_values
+assert rows[0].get('class') == 'evidence-primary', 'Emphasize the first measure, not three equal cards'
+assert all(row.get('class') != 'evidence-primary' for row in rows[1:])
+links = card.findall('.//a')
+assert len(links) == 1 and links[0].get('href') == '#previous-challenge'
+assert ''.join(links[0].itertext()) == 'לגרף השבועי המלא'
+assert 'ציונים מצרפיים' in ''.join(card.itertext())
+assert not any(term in ''.join(card.itertext()) for term in ('סטרס', '%', 'שיפור', 'מובטח'))
+weekly = p.root.find('.//article[@aria-labelledby="previous-challenge"]')
+assert weekly is not None
+full_measures = weekly.findall('./ul[@class="result-measures"]/li')
+assert [''.join(item.find('h4').itertext()) for item in full_measures] == [
+    'רוגע ושקט פנימי', 'הרגשה רגשית', 'איכות השינה', 'נינוחות בגוף',
+    'חיוניות ואנרגיה', 'בהירות מחשבתית', 'נוחות הנשימה', 'ריכוז', 'הרגשה גופנית כללית',
+], 'Preserve all nine weekly measures in order'
+for item in full_measures:
+    assert [dt.text for dt in item.findall('.//dt')] == windows
+for label, expected_values in expected_summary:
+    item = next(item for item in full_measures if item.find('h4').text == label)
+    assert [score.get('value') for score in item.findall('.//data')] == expected_values
+print('PASS hero evidence: three labeled weekly aggregates, accessible table, full-graph link and all nine full measures')
+
 share_links = [a for tag, a in p.nodes if tag == 'a' and 'data-whatsapp' in a]
 assert len(share_links) == 1, 'A direct WhatsApp link must be usable without JavaScript'
 share_url = urlsplit(share_links[0]['href'])
