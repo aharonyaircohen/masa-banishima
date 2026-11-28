@@ -51,6 +51,7 @@ assert 'ההרשמה טרם נפתחה' in html
 canonical = 'https://aharonyaircohen.github.io/masa-banishima/'
 research = 'https://aharonyaircohen.github.io/breath-and-silence-site/results/'
 research_links = {research}
+whatsapp_group = 'https://chat.whatsapp.com/F1vtwpZK33Z3ZZc3bA03Ie'
 research_markup = re.search(r'<section\b[^>]*\bid="previous-results"[^>]*>(.*?)</section>', html, re.DOTALL)
 assert research_markup, 'The published page should include a previous-results section'
 assert 'מה דיווחו המשתתפים' in research_markup.group(1)
@@ -201,7 +202,7 @@ for tag, a in p.nodes:
             continue
         url = a[attr]
         split = urlsplit(url)
-        if attr == 'href' and ((tag == 'link' and a.get('rel') == 'canonical' and url == canonical) or a is share_links[0] or (tag == 'a' and url in research_links)):
+        if attr == 'href' and ((tag == 'link' and a.get('rel') == 'canonical' and url == canonical) or a is share_links[0] or (tag == 'a' and url in research_links) or (tag == 'a' and url == whatsapp_group)):
             continue
         assert not split.netloc and not split.scheme and not url.startswith('/'), url
         if split.fragment:
