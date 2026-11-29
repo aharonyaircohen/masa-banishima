@@ -76,16 +76,16 @@ assert hero_copy is not None
 opening = hero_copy.find('./div[@class="hero-questions"]')
 assert opening is not None, 'Display the two opening questions in the first screen'
 assert [''.join(q.itertext()) for q in opening.findall('p')] == [
-    'מה אם העומס הרגשי קשור קשר ישיר לנשימה?',
-    'מה אם אימון נשימה יכול ללמד את המוח שקט מחדש?',
+    'מה אם השקט כבר נמצא שם, מתחת לרעש?',
+    'מה אם הנשימה היא הדרך להיכנס אליו?',
 ]
 brand = hero_copy.find('./p[@class="hero-name"]')
 assert brand is not None and ''.join(brand.itertext()) == 'מסע בנשימה', 'Keep the brand visible, separate from h1'
 heading = hero_copy.find('h1')
-assert heading is not None and ''.join(heading.itertext()) == 'ללמוד לעבוד עם הנשימה כדי לשחרר עומס רגשי ולהשקיט את המחשבות', 'Use the exact approved outcome heading'
+assert heading is not None and ''.join(heading.itertext()) == 'כניסה לשקט דרך הנשימה', 'Use the exact approved outcome heading'
 assert heading.get('id') == hero.get('aria-labelledby')
 subtitle = hero_copy.find('./p[@class="hero-sub"]')
-assert subtitle is not None and ''.join(subtitle.itertext()) == 'מתרגלים עבודת נשימה בהנחיית יאיר, בשבעה ערבים רצופים במפגשים חיים אונליין.', 'Use the exact approved subtitle'
+assert subtitle is not None and ''.join(subtitle.itertext()) == 'תהליך חווייתי מדורג ומעמיק של עבודת נשימה, בשבעה ערבים רצופים במפגשים חיים אונליין.', 'Use the exact approved subtitle'
 buttons = hero_copy.findall('./a[@class="button primary"]')
 assert len(buttons) == 1 and buttons[0].get('href') == '#details', 'Keep one details CTA, not registration'
 button = buttons[0]
