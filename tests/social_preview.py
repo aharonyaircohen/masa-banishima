@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = 'https://tdspace.onrender.com/courses/masa-banishima'
+BASE = 'https://gameofcreation.tech/courses/masa-banishima'
 
 class Head(HTMLParser):
     def __init__(self):
